@@ -91,6 +91,10 @@ Remyy is an independent project. It is not affiliated with or endorsed by Google
 
 MIT. See [LICENSE](LICENSE).
 
+## Liquid theme
+
+Pick **Liquid (like the iPhone app)** under Theme for a soft gradient backdrop, a glass orb and rounded glass panels. The other themes keep the original HUD look.
+
 ## Reminders, sports and self-check
 
 - **Apple Reminders:** add, list and complete reminders by voice. macOS asks for permission the first time.

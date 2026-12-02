@@ -134,6 +134,45 @@
   #chklist li b.fail{color:#ff8b7d}
   #updnote{display:block;margin:12px 0 0;padding:9px 12px;border:1px solid var(--line);border-radius:8px;font-size:13px;color:var(--c1,#7fe9ff);text-decoration:none;text-align:center}
   #updnote:hover{background:rgba(255,255,255,.06)}
+
+  /* ---------- "Liquid" look: matches the Remyy iPhone app (soft gradient, glass orb, rounded glass panels) ---------- */
+  html.liquid{--void:#293d75;--text:#fff;--dim:rgba(255,255,255,.66);--line:rgba(255,255,255,.24);--arc:#7fe9ff;--arc-rgb:127,233,255;--arc-hi:#b6f3ff;--ember:#ffd08a}
+  html.liquid,html.liquid body,html.liquid input,html.liquid select,html.liquid button{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",system-ui,sans-serif;font-weight:400}
+  html.liquid #setup{background:none}
+  html.liquid .card{clip-path:none;border-radius:26px;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.28);
+    backdrop-filter:blur(28px) saturate(1.4);-webkit-backdrop-filter:blur(28px) saturate(1.4);box-shadow:0 20px 60px rgba(10,20,50,.35)}
+  html.liquid .card h1{font-weight:600;font-size:30px;letter-spacing:0;color:#fff}
+  html.liquid input,html.liquid select{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.22);border-radius:12px;color:#fff}
+  html.liquid input::placeholder{color:rgba(255,255,255,.45)}
+  html.liquid select option{color:#14304a}
+  html.liquid input:focus,html.liquid select:focus,html.liquid button:focus-visible{border-color:rgba(255,255,255,.7);box-shadow:0 0 0 2px rgba(255,255,255,.25)}
+  html.liquid button.go{background:rgba(255,255,255,.92);color:#17325a;border-radius:14px;font-weight:600;font-size:17px;letter-spacing:0}
+  html.liquid button.go:hover{background:#fff}
+  html.liquid button.sec{border-radius:12px;color:#fff;background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.24);font-weight:500;font-size:15px;letter-spacing:0}
+  html.liquid button.sec{padding:9px 16px}
+  html.liquid button.sec:hover{background:rgba(255,255,255,.22);border-color:rgba(255,255,255,.5)}
+  html.liquid #top b{font-weight:600;font-size:20px;letter-spacing:0;color:#fff}
+  html.liquid #act{color:rgba(255,255,255,.85)}
+  html.liquid #ctl button{border-radius:999px;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.28);color:#fff;font-size:14px;font-weight:500;letter-spacing:0;
+    backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
+  html.liquid #ctl button:hover{background:rgba(255,255,255,.26);border-color:rgba(255,255,255,.5)}
+  html.liquid #ctl button[aria-pressed="false"]{color:#ffe2b8;border-color:rgba(255,208,140,.55)}
+  html.liquid #ctl button.end{color:#ffc2b8}
+  html.liquid .pnl{border-left:0;border-radius:18px;padding:12px 14px;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.22);
+    backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px)}
+  html.liquid .pnl h3{font-family:inherit;font-weight:600;font-size:12px;letter-spacing:.08em;color:rgba(255,255,255,.7)}
+  html.liquid #sys{padding:16px;border-radius:20px;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.2);
+    backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);width:196px}
+  html.liquid .stat .hd b{font-family:inherit;font-weight:600;font-size:15px;letter-spacing:0}
+  html.liquid .stat .bar{-webkit-mask:none;mask:none;border-radius:4px;background:rgba(255,255,255,.18)}
+  html.liquid .stat .bar i{border-radius:4px;background:#fff}
+  html.liquid .stat.hot .bar i{background:var(--ember)}
+  html.liquid #statpop,html.liquid #cfm{border-radius:18px;background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.3);
+    backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px)}
+  html.liquid #cfm button{border-radius:999px;font-family:inherit;font-weight:600;letter-spacing:0;color:#17325a;background:rgba(255,255,255,.9);border-color:transparent}
+  html.liquid #cfm button:hover{background:#fff}
+  html.liquid #srcs a{border-radius:999px;color:#fff;background:rgba(255,255,255,.16);border-color:rgba(255,255,255,.3)}
+  html.liquid #mem,html.liquid #logp{background:rgba(20,32,70,.5);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
   .hidden{display:none!important}
   @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
@@ -154,7 +193,7 @@
     <label for="camsel">Camera (starts off; turn it on from the top bar)</label>
     <select id="camsel"><option value="">System default</option></select>
     <label for="theme">Theme</label>
-    <select id="theme"><option value="cyan">Cyan</option><option value="green">Green</option><option value="violet">Violet</option><option value="rose">Rose</option></select>
+    <select id="theme"><option value="cyan">Cyan</option><option value="green">Green</option><option value="violet">Violet</option><option value="liquid">Liquid (like the iPhone app)</option><option value="rose">Rose</option></select>
     <label for="city">Your city (for weather and local news)</label>
     <input id="city" placeholder="e.g. Austin, TX" maxlength="80" autocomplete="off">
     <label for="gkey">Guardian API key (optional, for news)</label>
@@ -230,7 +269,7 @@ import { GoogleGenAI, Modality } from "https://cdn.jsdelivr.net/npm/@google/gena
 
 const $ = id => document.getElementById(id);
 const TOKEN = "__REMYY_TOKEN__";              // filled in by remyy_server.py
-const APP_VERSION = "1.2.2";                        // bump this when you publish a new GitHub release
+const APP_VERSION = "1.3.0";                        // bump this when you publish a new GitHub release
 const UPDATE_REPO = "MsterBuilder/Remyy";           // owner/name of the GitHub repository checked for new releases
 const HAS_MAC = !TOKEN.startsWith("__");       // true only when served by the helper
 const IDLE_MS = 90000;                         // go to standby after 90s of silence
@@ -1307,12 +1346,14 @@ const THEMES={
   cyan:{arc:"#5ee7ff",rgb:[94,231,255],hi:"#8df0ff",line:"#12303f"},
   green:{arc:"#5dffb0",rgb:[93,255,176],hi:"#9dffcf",line:"#123a2c"},
   violet:{arc:"#b99bff",rgb:[185,155,255],hi:"#d6c4ff",line:"#2a2447"},
-  rose:{arc:"#ff7a9c",rgb:[255,122,156],hi:"#ffa6bd",line:"#3f1827"}
+  rose:{arc:"#ff7a9c",rgb:[255,122,156],hi:"#ffa6bd",line:"#3f1827"},
+  liquid:{arc:"#7fe9ff",rgb:[127,233,255],hi:"#b6f3ff",line:"rgba(255,255,255,.24)"}
 };
 function applyTheme(name){
   const t=THEMES[name]||THEMES.cyan, st=document.documentElement.style;
   st.setProperty("--arc",t.arc); st.setProperty("--arc-rgb",t.rgb.join(",")); st.setProperty("--arc-hi",t.hi); st.setProperty("--line",t.line);
   themeRGB=t.rgb;
+  document.documentElement.classList.toggle("liquid",name==="liquid");
 }
 try{ $("theme").value=localStorage.getItem("remyy_theme")||"cyan"; if(!$("theme").value) $("theme").value="cyan"; }catch{}
 applyTheme($("theme").value);
@@ -1335,6 +1376,68 @@ const lerp=(a,b,t)=>a+(b-a)*t;
 function rgb(t){ return [Math.round(lerp(themeRGB[0],255,t)),Math.round(lerp(themeRGB[1],176,t)),Math.round(lerp(themeRGB[2],74,t))]; }
 const reduce=matchMedia("(prefers-reduced-motion: reduce)").matches;
 
+
+/* ---------- Liquid look: same backdrop and glass orb as the iPhone app ---------- */
+let lamp=0;
+function blobPath(cx,cy,base,tt,amp){
+  const p=new Path2D(), n=140;
+  for(let i=0;i<=n;i++){
+    const th=i/n*2*Math.PI;
+    const calm=.035*Math.sin(2*th+tt*1.1)+.025*Math.sin(3*th-tt*1.5);
+    const talk=amp*(.20*Math.sin(3*th+tt*5.5)+.12*Math.sin(5*th-tt*7.5)+.08*Math.sin(2*th+tt*3.2));
+    const r=base*(1+calm+talk)*(1+amp*.10);
+    const x=cx+Math.cos(th)*r, y=cy+Math.sin(th)*r;
+    i?p.lineTo(x,y):p.moveTo(x,y);
+  }
+  p.closePath(); return p;
+}
+function drawLiquid(t,speaking){
+  const tt=reduce?0:t, asleep=mode==="standby"||mode==="setup";
+  const lg=g.createLinearGradient(0,0,W,H);
+  lg.addColorStop(0,"rgb(41,61,117)"); lg.addColorStop(.5,"rgb(51,117,158)"); lg.addColorStop(1,"rgb(97,87,158)");
+  g.globalAlpha=1; g.fillStyle=lg; g.fillRect(0,0,W,H);
+  const s=Math.min(W,H)/700, wx=Math.max(1,W/H);
+  const blobs=[
+    [[50,173,230],.50,280,Math.sin(tt*.25)*90,Math.cos(tt*.2)*120],
+    [[255,45,85],.38,240,Math.cos(tt*.3)*110,Math.sin(tt*.22)*140],
+    [[175,82,222],.40,220,Math.sin(tt*.18+2)*100,Math.cos(tt*.27+1)*100],
+    [[0,122,255],.30,260,Math.cos(tt*.21+4)*100,Math.sin(tt*.17+3)*130]
+  ];
+  for(const [c,a,sz,ox,oy] of blobs){
+    const x=W/2+ox*s*wx*1.4, y=H/2+oy*s, rad=(sz/2+95)*s*1.5;
+    const rg=g.createRadialGradient(x,y,0,x,y,rad);
+    rg.addColorStop(0,`rgba(${c},${a})`); rg.addColorStop(.4,`rgba(${c},${a*.7})`); rg.addColorStop(1,`rgba(${c},0)`);
+    g.fillStyle=rg; g.fillRect(0,0,W,H);
+  }
+  g.fillStyle="rgba(255,255,255,.05)"; g.fillRect(0,0,W,H);
+
+  const size=Math.min(W,H)*.46, u=size/280, cx=W/2, cy=H*.45, base=size/2*.74;
+  const target=asleep?0:speaking?Math.max(aiL,.12):think>.5?.10+.05*Math.sin(t*4):(micOn?micL*.35:0);
+  lamp=lerp(lamp,target,.25);
+  const amp=lamp, glow=asleep?.25:Math.min(1,.55+amp);
+  g.save();
+  if(asleep&&!reduce){ const k=1+.015*Math.sin(t*1.2); g.translate(cx,cy); g.scale(k,k); g.translate(-cx,-cy); }
+  const path=blobPath(cx,cy,base,tt,amp);
+  g.save(); g.shadowColor=`rgba(50,173,230,${Math.min(1,glow*.8)})`; g.shadowBlur=(18+amp*40)*u; g.fillStyle="rgba(255,255,255,.10)"; g.fill(path); g.restore();
+  g.save(); g.globalAlpha=asleep?.55:1;
+  const gx=cx-size/2+size*.35, gy=cy-size/2+size*.3, rg=g.createRadialGradient(gx,gy,4*u,gx,gy,150*u);
+  rg.addColorStop(0,"rgba(50,173,230,.55)"); rg.addColorStop(.5,"rgba(0,122,255,.35)"); rg.addColorStop(1,"rgba(175,82,222,.28)");
+  g.fillStyle=rg; g.fill(path); g.restore();
+  g.save(); g.clip(path); g.strokeStyle=`rgba(50,173,230,${glow})`; g.lineWidth=20*u; g.filter=`blur(${9*u}px)`; g.stroke(path); g.restore();
+  const rim=g.createLinearGradient(cx-base,cy-base,cx+base,cy+base);
+  rim.addColorStop(0,"rgba(255,255,255,.95)"); rim.addColorStop(.5,"rgba(255,255,255,.05)"); rim.addColorStop(1,"rgba(255,255,255,.45)");
+  g.strokeStyle=rim; g.lineWidth=1.6*u; g.stroke(path);
+  g.save(); g.filter=`blur(${7*u}px)`; g.fillStyle="rgba(255,255,255,.55)"; g.translate(cx-34*u,cy-58*u); g.rotate(-28*Math.PI/180);
+  g.beginPath(); g.ellipse(0,0,35*u,15*u,0,0,7); g.fill(); g.restore();
+  g.save(); g.filter=`blur(${2*u}px)`; g.fillStyle="rgba(255,255,255,.35)"; g.beginPath(); g.arc(cx+48*u,cy+52*u,7*u,0,7); g.fill(); g.restore();
+  g.restore();
+  if(mode!=="setup"){
+    const lab=mode==="standby"?"Standby":think>.5?"Working…":speaking?"Speaking":micL>.08?"Hearing you":"Listening";
+    g.save(); g.font=`${17*DPR}px -apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif`; g.textAlign="center"; g.fillStyle="rgba(255,255,255,.78)";
+    g.fillText(lab,cx,cy+size/2+30*DPR); g.restore();
+  }
+}
+
 function frame(ts){
   const t=ts/1000, now=performance.now();
   micL=lerp(micL,micOn?rms(anIn):0,.35);
@@ -1348,6 +1451,7 @@ function frame(ts){
   const thinking=mode==="live"&&(toolBusy>0||(waitReply&&now-waitReplyAt<12000&&now-lastVoice>700&&aiL<0.03));
   think=lerp(think,thinking?1:0,.1);
   const [r,gc,b]=rgb(mix), col=a=>`rgba(${r},${gc},${b},${a*dim})`;
+  if(document.documentElement.classList.contains("liquid")){ drawLiquid(t,speaking); requestAnimationFrame(frame); return; }
 
   g.clearRect(0,0,W,H);
   const cx=W/2, cy=H*0.46, R=Math.min(W,H)*0.17;
