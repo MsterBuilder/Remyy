@@ -1,14 +1,26 @@
 // Remyy for Mac: a native window around the same remyy.html page.
 // Starts the local helper (remyy_server.py), shows the page in a WKWebView, and stops the helper on quit.
-// Built by install_remyy_native.sh:  swiftc -O remyy_mac.swift -framework Cocoa -framework WebKit -framework Speech -framework AVFoundation
+// Built by install_remyy_native.sh:  swiftc -O remyy_mac.swift -framework Cocoa -framework WebKit -framework Speech -framework AVFoundation -framework Security
 import Cocoa
 import WebKit
 import Speech
 import AVFoundation
+import Security
 
 let port = 8765
 let pageURL = URL(string: "http://localhost:\(port)/remyy.html")!
 
+
+// MARK: iCloud memory
+// Shares Remyy's memory with the iPhone app through iCloud key-value storage. It only turns on when this build is signed
+// with the iCloud entitlement (install_remyy_native.sh does that when it finds your provisioning profile). Otherwise the
+// page keeps its memory on this Mac only.
+let kvKey = "remyy_memory_v1"
+let iCloudOn: Bool = {
+    guard let task = SecTaskCreateFromSelf(nil),
+          let v = SecTaskCopyValueForEntitlement(task, "com.apple.developer.ubiquity-kvstore-identifier" as CFString, nil) else { return false }
+    return (v as? String)?.isEmpty == false
+}()
 
 // MARK: wake word
 // Safari's web view has no speech recognition, so this script gives the page a webkitSpeechRecognition
@@ -203,6 +215,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
         config.mediaTypesRequiringUserActionForPlayback = []
         config.userContentController.addUserScript(WKUserScript(source: speechShim, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         config.userContentController.add(self, name: "remyySR")
+        if iCloudOn {
+            config.userContentController.addUserScript(WKUserScript(source: "window.REMYY_KV = true;", injectionTime: .atDocumentStart, forMainFrameOnly: true))
+            config.userContentController.add(self, name: "remyyKV")
+            let kvs = NSUbiquitousKeyValueStore.default
+            NotificationCenter.default.addObserver(forName: NSUbiquitousKeyValueStore.didChangeExternallyNotification, object: kvs, queue: .main) { [weak self] _ in
+                if let s = self?.kvString() { self?.web.evaluateJavaScript("window.__remyyKV && window.__remyyKV.changed(\(s))", completionHandler: nil) }
+            }
+            kvs.synchronize()
+        }
         wake.emit = { [weak self] ev in
             guard let self = self, let data = try? JSONSerialization.data(withJSONObject: ev),
                   let json = String(data: data, encoding: .utf8) else { return }
@@ -278,9 +299,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
 
     // MARK: web view
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
-        guard message.name == "remyySR", isLocal(message.frameInfo.request.url),
+        guard isLocal(message.frameInfo.request.url),
               let body = message.body as? [String: Any], let cmd = body["cmd"] as? String else { return }
+        if message.name == "remyyKV", iCloudOn {
+            let kvs = NSUbiquitousKeyValueStore.default
+            if cmd == "get" {
+                let arg = kvString() ?? "null"
+                web.evaluateJavaScript("window.__remyyKV && window.__remyyKV.got(\(arg))", completionHandler: nil)
+            } else if cmd == "set", let str = body["data"] as? String, str.utf8.count < 200_000 {
+                kvs.set(Data(str.utf8), forKey: kvKey)
+                kvs.synchronize()
+            }
+            return
+        }
+        guard message.name == "remyySR" else { return }
         if cmd == "start" { wake.start() } else if cmd == "stop" { wake.stop() }
+    }
+
+    /// The iCloud memory blob as a JavaScript string literal (nil when there is none).
+    func kvString() -> String? {
+        guard let d = NSUbiquitousKeyValueStore.default.data(forKey: kvKey), let str = String(data: d, encoding: .utf8),
+              let j = try? JSONSerialization.data(withJSONObject: str, options: [.fragmentsAllowed]) else { return nil }
+        return String(data: j, encoding: .utf8)
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {

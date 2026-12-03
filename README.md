@@ -99,6 +99,22 @@ Pick **Liquid (like the iPhone app)** under Theme for a soft gradient backdrop, 
 
 Tick **Minimal mode** on the setup screen, or press the **Minimal** button during a session, to show just the orb like the iPhone app. The panels and controls fade away; move the mouse or press a key to bring the controls back for a few seconds. Click the orb to wake it or put it to sleep. Use **Full view** to switch back. The choice is remembered.
 
+## iCloud memory (share memory with the iPhone app)
+
+The iPhone app keeps its memory in iCloud key-value storage. The native Mac app can use the same store, so a fact you tell Remyy on one device shows up on the other (newest change wins). It needs a paid Apple developer account, because iCloud is a restricted capability. It does not work with the Chrome version or the ad-hoc built app.
+
+One-time setup:
+
+1. Sign in to iCloud on the Mac (System Settings > Apple ID).
+2. In Xcode: Settings > Accounts > your team > Manage Certificates > **+** > Apple Development.
+3. On developer.apple.com > Certificates, Identifiers & Profiles:
+   - **Devices**: add this Mac, using the Provisioning UDID from System Information > Hardware.
+   - **Identifiers**: open `com.paulwagner.Remyy` and check iCloud (key-value storage) is on. It already is if the iPhone sync works.
+   - **Profiles** > **+** > *macOS App Development* > pick that App ID, your Apple Development certificate and this Mac. Download the `.provisionprofile` file.
+4. Put the file next to `install_remyy_native.sh` (or in Downloads) and run the installer again.
+
+The installer then signs the app with your certificate and tells you "iCloud memory: ON". The memory panel says "Synced with your iPhone through iCloud". The first time, the Mac and iCloud memories are combined so nothing is lost. The app ID changes to `com.paulwagner.Remyy`, so macOS asks again for microphone, camera and speech access, and the Gemini key needs entering once. Memory stays in `~/.remyy/memory.json` on the Mac as well. Without a profile the installer builds exactly as before.
+
 ## Reminders, sports and self-check
 
 - **Apple Reminders:** add, list and complete reminders by voice. macOS asks for permission the first time.
