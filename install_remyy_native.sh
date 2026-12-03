@@ -140,7 +140,8 @@ if [ -n "$SIGN_ID" ]; then
 $RELEASE_ENTS
 </dict></plist>
 ENTS
-  cp "$PROFILE" "$APP/Contents/embedded.provisionprofile"
+  cp -X "$PROFILE" "$APP/Contents/embedded.provisionprofile"
+  xattr -cr "$APP" 2>/dev/null || true       # downloaded files carry Finder/quarantine metadata that strict signing rejects
   if codesign --force --deep $SIGN_FLAGS -s "$SIGN_ID" --entitlements "$ENT" "$APP" >/dev/null 2>&1 && codesign --verify --deep "$APP" >/dev/null 2>&1; then
     SIGNED_ICLOUD=1
   else
