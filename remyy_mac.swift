@@ -1,19 +1,114 @@
 // Remyy for Mac: a native window around the same remyy.html page.
 // Starts the local helper (remyy_server.py), shows the page in a WKWebView, and stops the helper on quit.
-// Built by install_remyy_native.sh:  swiftc -O remyy_mac.swift -framework Cocoa -framework WebKit
+// Built by install_remyy_native.sh:  swiftc -O remyy_mac.swift -framework Cocoa -framework WebKit -framework Speech -framework AVFoundation
 import Cocoa
 import WebKit
+import Speech
+import AVFoundation
 
 let port = 8765
 let pageURL = URL(string: "http://localhost:\(port)/remyy.html")!
 
-final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate {
+
+// MARK: wake word
+// Safari's web view has no speech recognition, so this script gives the page a webkitSpeechRecognition
+// that is backed by Apple's Speech framework (on-device when the Mac supports it).
+let speechShim = """
+(function(){
+  if (window.SpeechRecognition || window.webkitSpeechRecognition) return;
+  let active = null;
+  const post = m => { try { window.webkit.messageHandlers.remyySR.postMessage(m); } catch (e) {} };
+  class Rec {
+    constructor(){ this.continuous=false; this.interimResults=false; this.lang="en-US";
+      this.onresult=null; this.onerror=null; this.onend=null; this.onstart=null; this._on=false; }
+    start(){ if (active && active !== this) { active._on = false; } active = this; this._on = true;
+      post({cmd:"start", lang:this.lang}); if (this.onstart) this.onstart(); }
+    abort(){ if (!this._on) return; this._on = false; if (active === this) active = null; post({cmd:"stop"}); }
+    stop(){ this.abort(); }
+  }
+  window.SpeechRecognition = window.webkitSpeechRecognition = Rec;
+  window.__remyySR = { native(ev){
+    const r = active; if (!r || !r._on) return;
+    if (ev.type === "result") {
+      const alt = [{transcript: ev.transcript, confidence: 1}]; alt.isFinal = !!ev.final;
+      if (r.onresult) r.onresult({resultIndex: 0, results: [alt]});
+    } else if (ev.type === "error") { if (r.onerror) r.onerror({error: ev.error}); }
+    else if (ev.type === "end") { r._on = false; active = null; if (r.onend) r.onend(); }
+  }};
+})();
+"""
+
+final class WakeListener {
+    var engine = AVAudioEngine()
+    var request: SFSpeechAudioBufferRecognitionRequest?
+    var task: SFSpeechRecognitionTask?
+    var running = false
+    var gen = 0
+    var emit: (([String: Any]) -> Void)?
+
+    func start() {
+        stop()
+        SFSpeechRecognizer.requestAuthorization { [weak self] status in
+            DispatchQueue.main.async {
+                guard let self = self else { return }
+                if status == .authorized { self.begin() }
+                else { self.emit?(["type": "error", "error": "not-allowed"]); self.emit?(["type": "end"]) }
+            }
+        }
+    }
+
+    private func begin() {
+        guard let rec = SFSpeechRecognizer(locale: Locale(identifier: "en-US")), rec.isAvailable else {
+            emit?(["type": "error", "error": "service-not-allowed"]); emit?(["type": "end"]); return
+        }
+        gen += 1
+        let my = gen
+        let req = SFSpeechAudioBufferRecognitionRequest()
+        req.shouldReportPartialResults = true
+        if rec.supportsOnDeviceRecognition { req.requiresOnDeviceRecognition = true }
+        request = req
+        engine = AVAudioEngine()
+        let input = engine.inputNode
+        let format = input.outputFormat(forBus: 0)
+        input.installTap(onBus: 0, bufferSize: 1024, format: format) { buffer, _ in req.append(buffer) }
+        engine.prepare()
+        do { try engine.start() } catch {
+            teardown(); emit?(["type": "error", "error": "audio-capture"]); emit?(["type": "end"]); return
+        }
+        running = true
+        task = rec.recognitionTask(with: req) { [weak self] result, error in
+            DispatchQueue.main.async {
+                guard let self = self, self.running, my == self.gen else { return }
+                if let r = result {
+                    self.emit?(["type": "result", "transcript": r.bestTranscription.formattedString, "final": r.isFinal])
+                }
+                if error != nil || (result?.isFinal ?? false) {
+                    self.teardown()
+                    self.emit?(["type": "end"])          // the page starts listening again by itself
+                }
+            }
+        }
+    }
+
+    func stop() { gen += 1; teardown() }
+
+    private func teardown() {
+        running = false
+        task?.cancel(); task = nil
+        request?.endAudio(); request = nil
+        if engine.isRunning { engine.stop() }
+        engine.inputNode.removeTap(onBus: 0)
+    }
+}
+
+final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate, WKScriptMessageHandler {
     var window: NSWindow!
     var web: WKWebView!
     var helper: Process?
     var quitting = false
     var enteredFullScreen = false
     var lastDownload: URL?
+    let wake = WakeListener()
     let dataDir = NSHomeDirectory() + "/.remyy"
 
     // MARK: launch
@@ -95,6 +190,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
 
     func applicationWillTerminate(_ notification: Notification) {
         quitting = true
+        wake.stop()
         helper?.terminate()
         try? FileManager.default.removeItem(atPath: dataDir + "/helper.pid")
     }
@@ -105,6 +201,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
     func buildWindow() {
         let config = WKWebViewConfiguration()
         config.mediaTypesRequiringUserActionForPlayback = []
+        config.userContentController.addUserScript(WKUserScript(source: speechShim, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        config.userContentController.add(self, name: "remyySR")
+        wake.emit = { [weak self] ev in
+            guard let self = self, let data = try? JSONSerialization.data(withJSONObject: ev),
+                  let json = String(data: data, encoding: .utf8) else { return }
+            self.web.evaluateJavaScript("window.__remyySR && window.__remyySR.native(\(json))", completionHandler: nil)
+        }
         web = WKWebView(frame: .zero, configuration: config)
         web.navigationDelegate = self
         web.uiDelegate = self
@@ -174,6 +277,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
     }
 
     // MARK: web view
+    func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
+        guard message.name == "remyySR", isLocal(message.frameInfo.request.url),
+              let body = message.body as? [String: Any], let cmd = body["cmd"] as? String else { return }
+        if cmd == "start" { wake.start() } else if cmd == "stop" { wake.stop() }
+    }
+
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         if !enteredFullScreen {                       // start full screen, like the Chrome version
             enteredFullScreen = true

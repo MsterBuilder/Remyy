@@ -113,8 +113,8 @@ This compiles `remyy_mac.swift` and installs `~/Applications/Remyy.app`. An exis
 
 Differences from the Chrome version:
 - The app keeps its own settings, so enter your Gemini key and settings once. Memories carry over (they live in `~/.remyy`).
-- It uses Safari's web engine, so the "say Remyy" wake word, which relies on Chrome's speech recognition, may not be available. Use the Wake button instead.
-- macOS asks for microphone, camera, Calendar, Reminders and screen recording permission for "Remyy". Reinstalling can make it ask again.
+- It uses Safari's web engine, which has no speech recognition of its own, so the app provides the "say Remyy" wake word through Apple's Speech framework (on-device when your Mac supports it). The wake listener always uses the system default microphone.
+- macOS asks for microphone, camera, speech recognition, Calendar, Reminders and screen recording permission for "Remyy". Reinstalling can make it ask again.
 - Quit with Cmd+Q. Full screen with Ctrl+Cmd+F.
 
 ## Update notice

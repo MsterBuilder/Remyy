@@ -38,7 +38,7 @@ cp "$HERE/remyy.html" "$HERE/remyy_server.py" "$APP/Contents/Resources/"
 echo "Compiling (this takes a few seconds)..."
 # build for this Mac's chip and macOS 12 or newer. Without -target, swiftc uses the newest macOS of the installed
 # SDK, and a Mac running an older macOS then says "not supported on this Mac".
-swiftc -O -target "$(uname -m)-apple-macos12.0" -o "$APP/Contents/MacOS/Remyy" "$HERE/remyy_mac.swift" -framework Cocoa -framework WebKit
+swiftc -O -target "$(uname -m)-apple-macos12.0" -o "$APP/Contents/MacOS/Remyy" "$HERE/remyy_mac.swift" -framework Cocoa -framework WebKit -framework Speech -framework AVFoundation
 
 # ---------- icon ----------
 ICON_KEY=""
@@ -67,10 +67,11 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>CFBundleExecutable</key><string>Remyy</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleVersion</key><string>1</string>
-  <key>CFBundleShortVersionString</key><string>1.4.0</string>
+  <key>CFBundleShortVersionString</key><string>1.3.0</string>
   <key>LSMinimumSystemVersion</key><string>12.0</string>
   <key>NSHighResolutionCapable</key><true/>
   <key>NSMicrophoneUsageDescription</key><string>Remyy listens to you through the microphone.</string>
+  <key>NSSpeechRecognitionUsageDescription</key><string>Remyy listens for its name while it is on standby, so you can wake it by voice.</string>
   <key>NSCameraUsageDescription</key><string>Remyy can see through your camera when you switch it on.</string>
   <key>NSAppleEventsUsageDescription</key><string>Remyy controls Calendar, Reminders, Notes and music players when you ask it to.</string>
   <key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict>
