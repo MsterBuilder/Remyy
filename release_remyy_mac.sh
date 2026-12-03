@@ -36,13 +36,13 @@ codesign -dv "$APP" 2>&1 | grep -q "flags=.*runtime" || { echo "Not a release bu
 
 ZIP="$OUT/Remyy-$VERSION.zip"
 echo "Sending to Apple for notarization (usually a few minutes)..."
-ditto -c -k --keepParent "$APP" "$OUT/submit.zip"
+ditto -c -k --norsrc --keepParent "$APP" "$OUT/submit.zip"
 xcrun notarytool submit "$OUT/submit.zip" --keychain-profile "$PROFILE_NAME" --wait
 rm -f "$OUT/submit.zip"
 xcrun stapler staple "$APP"
 xcrun stapler validate "$APP"
 spctl -a -vv -t exec "$APP" || true
-ditto -c -k --keepParent "$APP" "$ZIP"
+ditto -c -k --norsrc --keepParent "$APP" "$ZIP"
 echo
 echo "Done: $ZIP"
 echo "Upload it to your GitHub Release. People unzip it, drag Remyy.app to Applications and open it."
