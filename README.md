@@ -101,6 +101,22 @@ Pick **Liquid (like the iPhone app)** under Theme for a soft gradient backdrop, 
 - **Sports scores:** live and recent scores for the big leagues (NBA, NFL, MLB, NHL, college, soccer, UFC, F1, golf, tennis) from ESPN's public scoreboard feed. It is unofficial and may change without notice.
 - **Self-check:** the setup screen has a *Run self-check* button that tests your key, microphone, helper, Calendar, Reminders, news, sports and weather, and says what failed.
 
+## Native Mac app (optional)
+
+Instead of Chrome you can build Remyy as a real Mac app with its own window and Dock icon. It needs macOS 12 or newer and Apple's Command Line Tools (`xcode-select --install`).
+
+```
+bash install_remyy_native.sh
+```
+
+This compiles `remyy_mac.swift` and installs `~/Applications/Remyy.app`. An existing Chrome-based `Remyy.app` is kept as `Remyy (Chrome).app`. Run the script again after updating any Remyy file.
+
+Differences from the Chrome version:
+- The app keeps its own settings, so enter your Gemini key and settings once. Memories carry over (they live in `~/.remyy`).
+- It uses Safari's web engine, so the "say Remyy" wake word, which relies on Chrome's speech recognition, may not be available. Use the Wake button instead.
+- macOS asks for microphone, camera, Calendar, Reminders and screen recording permission for "Remyy". Reinstalling can make it ask again.
+- Quit with Cmd+Q. Full screen with Ctrl+Cmd+F.
+
 ## Update notice
 
 Once a day the setup screen asks GitHub's public API for the latest release of this repository and shows a banner if it is newer than the version in `remyy.html` (`APP_VERSION`). Nothing is sent except that request. Maintainers: when you publish a new GitHub Release, tag it like `v1.2.0` and set `APP_VERSION` to match.
