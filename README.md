@@ -95,6 +95,10 @@ MIT. See [LICENSE](LICENSE).
 
 Pick **Liquid (like the iPhone app)** under Theme for a soft gradient backdrop, a glass orb and rounded glass panels. The other themes keep the original HUD look.
 
+## Minimal mode
+
+Tick **Minimal mode** on the setup screen, or press the **Minimal** button during a session, to show just the orb like the iPhone app. The panels and controls fade away; move the mouse or press a key to bring the controls back for a few seconds. Click the orb to wake it or put it to sleep. Use **Full view** to switch back. The choice is remembered.
+
 ## Reminders, sports and self-check
 
 - **Apple Reminders:** add, list and complete reminders by voice. macOS asks for permission the first time.

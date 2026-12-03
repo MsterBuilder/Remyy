@@ -173,6 +173,16 @@
   html.liquid #cfm button:hover{background:#fff}
   html.liquid #srcs a{border-radius:999px;color:#fff;background:rgba(255,255,255,.16);border-color:rgba(255,255,255,.3)}
   html.liquid #mem,html.liquid #logp{background:rgba(20,32,70,.5);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+
+  /* ---------- Minimal mode: just the orb, like the iPhone app. Move the mouse to bring the controls back. ---------- */
+  html.minimal #sys,html.minimal #side{display:none!important}
+  html.minimal #top{left:0;right:0;top:calc(45vh + 23vmin + 46px);text-align:center}
+  html.minimal #top b{display:none}
+  html.minimal #ctl{transition:opacity .4s}
+  html.minimal:not(.reveal) #ctl{opacity:0;pointer-events:none}
+  #minhint{position:fixed;left:50%;top:26px;transform:translateX(-50%);z-index:3;font-size:13px;color:var(--dim);
+    opacity:0;transition:opacity .6s;pointer-events:none;text-align:center;width:90vw}
+  #minhint.on{opacity:1}
   .hidden{display:none!important}
   @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
@@ -202,6 +212,7 @@
     <input id="nkey" type="password" placeholder="Free key from newsdata.io" autocomplete="off">
     <label for="model">Model</label>
     <input id="model" value="gemini-3.8-live">
+    <label class="chk"><input type="checkbox" id="minimal"> Minimal mode: just the orb (move the mouse to show controls)</label>
     <label class="chk"><input type="checkbox" id="wake" checked> Standby with wake word: say “Remyy”</label>
     <label class="chk"><input type="checkbox" id="showcal" checked> Show today’s Calendar events on screen</label>
     <label class="chk"><input type="checkbox" id="keeplog" checked> Keep a conversation log in this browser</label>
@@ -225,6 +236,7 @@
   </div>
 </div>
 
+<div id="minhint" aria-hidden="true">Click the orb to wake or sleep it. Move the mouse to show the controls.</div>
 <div id="top" class="hidden"><b>Remyy</b><div id="status">Offline</div><div id="act"></div></div>
 <div id="ctl" class="hidden">
   <button id="bMic" aria-pressed="true">Mic on</button>
@@ -232,6 +244,7 @@
   <button id="bPrev" class="hidden" aria-pressed="true">Preview on</button>
   <button id="bWake" class="hidden">Wake</button>
   <button id="bBrief" class="hidden">Briefing</button>
+  <button id="bMin">Minimal</button>
   <button id="bSleep">Standby</button>
   <button id="bMem">Memory</button>
   <button id="bLog">Log</button>
@@ -269,7 +282,7 @@ import { GoogleGenAI, Modality } from "https://cdn.jsdelivr.net/npm/@google/gena
 
 const $ = id => document.getElementById(id);
 const TOKEN = "__REMYY_TOKEN__";              // filled in by remyy_server.py
-const APP_VERSION = "1.4.0";                        // bump this when you publish a new GitHub release
+const APP_VERSION = "1.5.0";                        // bump this when you publish a new GitHub release
 const UPDATE_REPO = "MsterBuilder/Remyy";           // owner/name of the GitHub repository checked for new releases
 const HAS_MAC = !TOKEN.startsWith("__");       // true only when served by the helper
 const IDLE_MS = 90000;                         // go to standby after 90s of silence
@@ -346,8 +359,44 @@ navigator.mediaDevices&&navigator.mediaDevices.addEventListener&&navigator.media
 const setStatus = s => $("status").textContent = s;
 const showErr = m => $("err").textContent = m || "";
 
+
+/* ---------- minimal mode ---------- */
+let minimalOn=false, minHintShown=false;
+try{ minimalOn=localStorage.getItem("remyy_minimal")==="1"; }catch{}
+function applyMinimal(){
+  const on=minimalOn&&mode!=="setup";
+  document.documentElement.classList.toggle("minimal",on);
+  $("bMin").textContent=minimalOn?"Full view":"Minimal";
+  $("minimal").checked=minimalOn;
+  if(on&&!minHintShown){ minHintShown=true; const h=$("minhint"); h.classList.add("on"); setTimeout(()=>h.classList.remove("on"),7000); }
+  if(on) revealControls();
+}
+function setMinimal(v){ minimalOn=!!v; try{ localStorage.setItem("remyy_minimal",minimalOn?"1":"0"); }catch{} applyMinimal(); }
+let revealT=0;
+function revealControls(){
+  const h=document.documentElement; h.classList.add("reveal"); clearTimeout(revealT);
+  revealT=setTimeout(function again(){
+    if(document.querySelector("#ctl:hover, #ctl:focus-within")) revealT=setTimeout(again,1500); else h.classList.remove("reveal");
+  },3500);
+}
+addEventListener("mousemove",()=>{ if(document.documentElement.classList.contains("minimal")) revealControls(); });
+addEventListener("keydown",()=>{ if(document.documentElement.classList.contains("minimal")) revealControls(); });
+addEventListener("focusin",e=>{ if(e.target.closest&&e.target.closest("#ctl")) revealControls(); });
+// click the orb to wake or sleep (like tapping it on the iPhone)
+document.addEventListener("click",e=>{
+  if(!document.documentElement.classList.contains("minimal")) return;
+  if(e.target.closest&&e.target.closest("button,a,input,select,#cfm,#mem,#logp,#statpop,#srcs")) return;
+  const m=Math.min(innerWidth,innerHeight), dx=e.clientX-innerWidth/2, dy=e.clientY-innerHeight*0.455;
+  if(Math.hypot(dx,dy)>m*0.23) return;
+  if(mode==="standby") $("bWake").click(); else if(mode==="live") $("bSleep").click();
+});
+$("minimal").onchange=()=>setMinimal($("minimal").checked);
+$("bMin").onclick=()=>setMinimal(!minimalOn);
+$("minimal").checked=minimalOn;
+
 function setMode(m){
   mode=m;
+  applyMinimal();
   const hud = m!=="setup";
   $("setup").classList.toggle("hidden",hud);
   ["top","ctl","caps"].forEach(i=>$(i).classList.toggle("hidden",!hud));
