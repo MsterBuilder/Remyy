@@ -282,7 +282,7 @@ import { GoogleGenAI, Modality } from "https://cdn.jsdelivr.net/npm/@google/gena
 
 const $ = id => document.getElementById(id);
 const TOKEN = "__REMYY_TOKEN__";              // filled in by remyy_server.py
-const APP_VERSION = "1.5.0";                        // bump this when you publish a new GitHub release
+const APP_VERSION = "1.6.0";                        // bump this when you publish a new GitHub release
 const UPDATE_REPO = "MsterBuilder/Remyy";           // owner/name of the GitHub repository checked for new releases
 const HAS_MAC = !TOKEN.startsWith("__");       // true only when served by the helper
 const IDLE_MS = 90000;                         // go to standby after 90s of silence
@@ -529,12 +529,54 @@ async function memLoad(){
       }
     }catch(e){ console.warn("memory load failed",e); }
   }
+  await kvSync();
   try{ localStorage.setItem(MEM_KEY,JSON.stringify(memory)); }catch{}
 }
-async function memSave(){
+async function memPersist(){
   try{ localStorage.setItem(MEM_KEY,JSON.stringify(memory)); }catch{}
   if(HAS_MAC){ try{ await memFetch({op:"save",facts:memory}); }catch(e){ console.warn("memory save failed",e); } }
 }
+async function memSave(){ kvStamp(Date.now()/1000); await memPersist(); kvPush(); }
+
+/* ---------- iCloud memory sync (signed native Mac app only; same store as the iPhone app) ---------- */
+// The iPhone app keeps {updated: seconds, facts:[{id,text,ts: seconds}]} in iCloud key-value storage. Newest write wins.
+const KV_UPD="remyy_memory_updated";
+let kvWait=null;
+const kvStamp=t=>{ try{ localStorage.setItem(KV_UPD,String(t)); }catch{} };
+const kvStamped=()=>{ try{ return Number(localStorage.getItem(KV_UPD)||0)||0; }catch{ return 0; } };
+function kvGet(){
+  return new Promise(res=>{
+    if(!window.REMYY_KV) return res(null);
+    kvWait=res; setTimeout(()=>{ if(kvWait===res){ kvWait=null; res(null); } },2500);
+    try{ window.webkit.messageHandlers.remyyKV.postMessage({cmd:"get"}); }catch{ kvWait=null; res(null); }
+  });
+}
+function kvPush(){
+  if(!window.REMYY_KV) return;
+  const blob={updated:kvStamped()||Date.now()/1000,facts:memory.map(m=>({id:m.id,text:m.text,ts:(m.ts||Date.now())/1000}))};
+  try{ window.webkit.messageHandlers.remyyKV.postMessage({cmd:"set",data:JSON.stringify(blob)}); }catch{}
+}
+function kvParse(str){
+  try{
+    const b=JSON.parse(str); if(!b||!Array.isArray(b.facts)) return null;
+    return {updated:Number(b.updated)||0,facts:b.facts.filter(f=>f&&typeof f.text==="string"&&f.text.trim().length>=3)
+      .slice(0,200).map(f=>({id:String(f.id||Math.random().toString(36).slice(2,10)).slice(0,64),text:f.text.trim().slice(0,300),ts:(Number(f.ts)||0)*1000}))};
+  }catch{ return null; }
+}
+async function kvMerge(str,first){
+  const c=kvParse(str), lu=kvStamped();
+  if(!c){ if(memory.length) kvPush(); return; }
+  if(first&&!lu){                                  // first time this Mac meets the iCloud copy: keep both sides
+    const seen=new Set(memory.map(m=>m.text.toLowerCase()));
+    for(const f of c.facts) if(!seen.has(f.text.toLowerCase())&&memory.length<200){ memory.push(f); seen.add(f.text.toLowerCase()); }
+    kvStamp(Math.max(c.updated,Date.now()/1000)); await memPersist(); kvPush(); return;
+  }
+  if(c.updated>lu){ memory=c.facts; kvStamp(c.updated); await memPersist(); }   // iCloud is newer: take it
+  else if(lu>c.updated) kvPush();                                              // this Mac is newer: share it
+}
+async function kvSync(){ if(window.REMYY_KV){ const s=await kvGet(); if(s) await kvMerge(s,true); else if(memory.length) kvPush(); } }
+window.__remyyKV={ got(s){ const r=kvWait; kvWait=null; if(r) r(s); },
+  async changed(s){ await kvMerge(s,false); try{ renderMem(); }catch{} } };
 function memRemember(a){
   const text=String((a&&a.fact)||"").trim().slice(0,300);
   if(text.length<3) return {ok:false,error:"Nothing to save"};
@@ -589,7 +631,7 @@ function renderMem(){
     ed.onclick=startEdit; sp.ondblclick=startEdit;
     li.append(sp,ed,b); ul.appendChild(li);
   });
-  $("memnote").textContent=(HAS_MAC?"Saved on this Mac in ~/.remyy/memory.json. ":"Saved in this browser only. Start the helper (python3 remyy_server.py) to keep it in a file on your Mac. ")+memory.length+" saved. Changes reach Remyy the next time it wakes.";
+  $("memnote").textContent=(window.REMYY_KV?"Synced with your iPhone through iCloud, and kept on this Mac in ~/.remyy/memory.json. ":HAS_MAC?"Saved on this Mac in ~/.remyy/memory.json. ":"Saved in this browser only. Start the helper (python3 remyy_server.py) to keep it in a file on your Mac. ")+memory.length+" saved. Changes reach Remyy the next time it wakes.";
 }
 
 
