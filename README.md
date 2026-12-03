@@ -115,6 +115,20 @@ One-time setup:
 
 The installer then signs the app with your certificate and tells you "iCloud memory: ON". The memory panel says "Synced with your iPhone through iCloud". The first time, the Mac and iCloud memories are combined so nothing is lost. The app ID changes to `com.paulwagner.Remyy`, so macOS asks again for microphone, camera and speech access, and the Gemini key needs entering once. Memory stays in `~/.remyy/memory.json` on the Mac as well. Without a profile the installer builds exactly as before.
 
+## Releasing a download (for the app's publisher)
+
+`release_remyy_mac.sh` builds a signed and notarized `Remyy-<version>.zip`. People who download it can open it without Gatekeeper warnings, and iCloud memory sync works for them with no developer account.
+
+One-time setup, on developer.apple.com > Certificates, Identifiers & Profiles (the account holder does this):
+
+1. **Certificates** > **+** > *Developer ID Application*. Upload a certificate signing request (Keychain Access > Certificate Assistant > Request a Certificate from a Certificate Authority, saved to disk), download the `.cer` and double-click it to add it to the keychain.
+2. **Profiles** > **+** > *Developer ID* (under Distribution) > platform *macOS* > App ID `com.paulwagner.Remyy` > that certificate. Download the `.provisionprofile`.
+3. Save the notarization login once: `xcrun notarytool store-credentials "remyy-notary"` (Apple ID, team ID, app-specific password).
+
+Each release: put the Developer ID profile next to the scripts and run `bash release_remyy_mac.sh`. It signs with the hardened runtime, sends the app to Apple, waits for approval, staples the result and writes `release/Remyy-<version>.zip`. Attach that file to the GitHub Release.
+
+Keep the Apple Development profile for installs on your own Mac. If both profiles sit in the folder, `install_remyy_native.sh` uses the first one it finds, so set `REMYY_PROFILE=/path/to/file.provisionprofile` to choose.
+
 ## Reminders, sports and self-check
 
 - **Apple Reminders:** add, list and complete reminders by voice. macOS asks for permission the first time.
