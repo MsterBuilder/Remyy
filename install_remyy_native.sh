@@ -25,7 +25,7 @@ command -v swiftc >/dev/null 2>&1 || { echo "The Swift compiler was not found. R
 command -v python3 >/dev/null 2>&1 || { echo "python3 was not found. Run: xcode-select --install   then run this script again."; exit 1; }
 
 # ---------- optional: iCloud memory sync (needs your provisioning profile) ----------
-BUNDLE_ID="local.remyy.native"; SIGN_ID=""; PROFILE=""; TEAM=""; KVID=""
+BUNDLE_ID="local.remyy.native"; SIGN_ID=""; PROFILE=""; TEAM=""; KVID=""; RELEASE=""
 if [ -n "${REMYY_PROFILE:-}" ]; then PROFILE="$REMYY_PROFILE"; else
   for f in "$HERE"/*.provisionprofile "$HOME"/Downloads/*.provisionprofile; do [ -f "$f" ] && PROFILE="$f" && break; done
 fi
@@ -41,15 +41,16 @@ try:
     fp = {hashlib.sha1(c).hexdigest().upper() for c in p.get("DeveloperCertificates", [])}
     ids = subprocess.run(["security", "find-identity", "-v", "-p", "codesigning"], capture_output=True, text=True).stdout
     sign = next((m.group(1) for m in re.finditer(r"\)\s+([0-9A-F]{40})\s+\"", ids) if m.group(1) in fp), "")
-    print(team + "|" + app[len(team) + 1:] + "|" + sign)
+    print(team + "|" + app[len(team) + 1:] + "|" + sign + "|" + ("1" if p.get("ProvisionsAllDevices") else ""))
 except Exception:
-    print("||")
+    print("|||")
 PY
 )"
-  TEAM="${PINFO%%|*}"; REST="${PINFO#*|}"; PB="${REST%%|*}"; SIGN_ID="${REST#*|}"
+  TEAM="${PINFO%%|*}"; R1="${PINFO#*|}"; PB="${R1%%|*}"; R2="${R1#*|}"; SIGN_ID="${R2%%|*}"; RELEASE="${R2#*|}"
   if [ -n "$TEAM" ] && [ -n "$PB" ] && [ -n "$SIGN_ID" ]; then
     BUNDLE_ID="$PB"; KVID="$TEAM.com.paulwagner.Remyy"
     echo "iCloud memory: using profile $(basename "$PROFILE") (team $TEAM, app $PB)."
+    [ -n "$RELEASE" ] && echo "This is a Developer ID profile: building a release (hardened runtime, ready for notarization)."
     [ "$PB" = "com.paulwagner.Remyy" ] || echo "Note: the profile is for $PB, not com.paulwagner.Remyy. Syncing with the iPhone needs the same app ID."
   else
     PROFILE=""
@@ -122,6 +123,13 @@ xattr -cr "$APP" 2>/dev/null || true
 SIGNED_ICLOUD=0
 if [ -n "$SIGN_ID" ]; then
   ENT="$(mktemp -d)/ent.plist"
+  SIGN_FLAGS=""; RELEASE_ENTS=""
+  if [ -n "$RELEASE" ]; then       # the hardened runtime (needed for notarization) blocks mic, camera and app control unless allowed
+    SIGN_FLAGS="--options runtime --timestamp"
+    RELEASE_ENTS='  <key>com.apple.security.device.audio-input</key><true/>
+  <key>com.apple.security.device.camera</key><true/>
+  <key>com.apple.security.automation.apple-events</key><true/>'
+  fi
   cat > "$ENT" <<ENTS
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -129,10 +137,11 @@ if [ -n "$SIGN_ID" ]; then
   <key>com.apple.application-identifier</key><string>$TEAM.$BUNDLE_ID</string>
   <key>com.apple.developer.team-identifier</key><string>$TEAM</string>
   <key>com.apple.developer.ubiquity-kvstore-identifier</key><string>$KVID</string>
+$RELEASE_ENTS
 </dict></plist>
 ENTS
   cp "$PROFILE" "$APP/Contents/embedded.provisionprofile"
-  if codesign --force --deep -s "$SIGN_ID" --entitlements "$ENT" "$APP" >/dev/null 2>&1 && codesign --verify --deep "$APP" >/dev/null 2>&1; then
+  if codesign --force --deep $SIGN_FLAGS -s "$SIGN_ID" --entitlements "$ENT" "$APP" >/dev/null 2>&1 && codesign --verify --deep "$APP" >/dev/null 2>&1; then
     SIGNED_ICLOUD=1
   else
     echo "Signing with your certificate failed, so this build is not signed for iCloud. Falling back to a local build."
